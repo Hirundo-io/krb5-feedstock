@@ -1,6 +1,5 @@
 """Exercise native clients and compare Kerberos library ABI to the previous release."""
 
-import ctypes
 import hashlib
 import json
 import re
@@ -62,7 +61,15 @@ def abi(path):
         )
         assert latest <= (2, 17)
         rows = [line.split() for line in dyn.splitlines()]
-        return {
+        lookups = {
+            row[7]
+            for row in rows
+            if len(row) >= 8
+            and row[6] == "UND"
+            and re.match(r"get(hostbyname|pwnam|pwuid|servbyname)|gmtime", row[7])
+        }
+        print(path.name, "lookup imports", sorted(lookups))
+        return lookups, {
             row[7]
             for row in rows
             if len(row) >= 8 and row[6] != "UND" and row[4] in ("GLOBAL", "WEAK")
@@ -75,7 +82,7 @@ def abi(path):
     commands = run("otool", "-l", path)
     assert re.search(r"\bminos 11\.0(?:\.0)?\s", commands)
     print(run("otool", "-L", path))
-    return set(run("nm", "-gUj", path).splitlines())
+    return set(), set(run("nm", "-gUj", path).splitlines())
 
 
 for name, major in [
@@ -87,19 +94,11 @@ for name, major in [
     filename = f"lib{name}.so.{major}" if linux else f"lib{name}.{major}.dylib"
     baseline = abi(Path("baseline/lib") / filename)
     current = prefix / "lib" / filename
-    assert baseline and baseline == abi(current), filename
-    ctypes.CDLL(str(current))
-    print(filename, len(baseline), "matching exports")
-libcurl = ctypes.CDLL(
-    str(prefix / "lib" / ("libcurl.so" if linux else "libcurl.dylib"))
-)
-libcurl.curl_version.restype = ctypes.c_char_p
-version = libcurl.curl_version().decode()
-print(version)
-assert "libcurl/8.24.0" in version and "OpenSSL/3.5.10" in version
-ssh = run(prefix / "bin/ssh", "-V")
-print(ssh)
-assert "OpenSSH_10.6p2" in ssh
+    assert baseline[1] and baseline == abi(current), filename
+    print(filename, len(baseline[1]), "matching exports")
+# Importing conda-package-handling loads the builder's OpenSSL. Inspect the
+# runtime's libraries in a fresh process before staging any result.
+subprocess.run([sys.executable, "-I", "-S", "-B", "ci/clients.py"], check=True)
 assert "1.22.4" in run("bash", prefix / "bin/krb5-config", "--version")
 result = Path("result")
 result.mkdir()
