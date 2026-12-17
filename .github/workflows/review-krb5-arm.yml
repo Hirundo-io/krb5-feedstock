@@ -1,0 +1,41 @@
+name: Review native ARM release candidates
+on:
+  push:
+    branches: [review-krb5-1.22.4-arm]
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  verify:
+    if: github.repository == 'Hirundo-io/krb5-feedstock'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Retrieve the two exact archives from the successful native build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 ci/retrieve.py
+      - name: Verify package digests, recipe, provenance and payloads
+        run: |
+          sha256sum --check ci/source.sha256
+          python3 ci/review.py linux-aarch64
+          python3 ci/review.py osx-arm64
+          mkdir candidate/noarch
+          printf '%s\n' '{"info":{"subdir":"noarch"},"packages":{},"packages.conda":{},"repodata_version":1}' > candidate/noarch/repodata.json
+          cp LICENSE.txt candidate/
+          cd candidate
+          sha256sum LICENSE.txt noarch/repodata.json {linux-aarch64,osx-arm64}/{repodata.json,provenance.json,*.conda} > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reviewed-krb5-arm
+          path: candidate/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
