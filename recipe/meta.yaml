@@ -5,8 +5,8 @@ package:
   version: {{ version }}
 
 source:
-  url: https://github.com/krb5/krb5/archive/krb5-{{ version }}-final.tar.gz
-  sha256: f48b5ca2dd6546c4feded574c960157d044e5f9f2cdddc9e4a773e24764c6c11
+  url: https://kerberos.org/dist/krb5/{{ version.rsplit('.', 1)[0] }}/krb5-{{ version }}.tar.gz
+  sha256: f5e132ab96875c4baeadaa14073ee90c10af30da69c1be931a19410fd47cd06d
   patches:
     # backport https://github.com/krb5/krb5/pull/1490
     - patches/0001-Use-X509_check_host-to-verify-KKDCP-server-cert.patch
