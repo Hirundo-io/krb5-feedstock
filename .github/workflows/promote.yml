@@ -1,10 +1,14 @@
 name: Promote verified Kerberos ARM archives
 on:
   push:
-    branches: [promote-krb5-1.22.4-arm]
+    branches: [publish-krb5-1.22.4-arm]
 
-# Use only the repository's existing default token. No grant, external
-# credentials, checkout, third-party action or package execution is required.
+# Restrict the existing default token to bundle reads and the package commit.
+# No checkout, external credential, third-party action or package execution.
+permissions:
+  actions: read
+  contents: write
+
 jobs:
   publish:
     if: >-
@@ -87,7 +91,13 @@ jobs:
           cd channel
           repo=https://github.com/Hirundo-io/krb5-feedstock.git
           ref=refs/heads/packages/krb5-1.22.4-arm-0
-          gh api repos/Hirundo-io/krb5-feedstock | jq -e '.visibility == "public" and .fork and .permissions.push == true'
+          # Installation tokens may omit the user-specific permissions object.
+          # Require the exact public fork and reject any explicit denial.
+          gh api repos/Hirundo-io/krb5-feedstock | jq -e '
+            {full_name,visibility,fork,permissions} |
+            debug |
+            .full_name == "Hirundo-io/krb5-feedstock" and .visibility == "public" and
+            .fork and (.permissions == null or .permissions.push == true)'
           existing=$(git ls-remote --heads "$repo" "$ref")
           test -z "$existing"
           git -c 'credential.helper=!gh auth git-credential' push "$repo" "HEAD:$ref"
