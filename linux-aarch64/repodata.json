@@ -1,0 +1,30 @@
+{
+  "info": {
+    "subdir": "linux-aarch64"
+  },
+  "packages": {},
+  "packages.conda": {
+    "krb5-1.22.4-h21943a6_0.conda": {
+      "arch": "aarch64",
+      "build": "h21943a6_0",
+      "build_number": 0,
+      "depends": [
+        "keyutils >=1.6.3,<2.0a0",
+        "libedit >=3.1.20260512,<3.2.0a0",
+        "libgcc >=15",
+        "libstdcxx >=15",
+        "openssl >=3.5.10,<4.0a0"
+      ],
+      "license": "MIT",
+      "md5": "ab8fc5ddb3448475286d8bccc4084528",
+      "name": "krb5",
+      "platform": "linux",
+      "sha256": "be8f653212a49923a4becbc6a4b95a377c54b1b230bec4b2318cd04403ba9c26",
+      "size": 1543450,
+      "subdir": "linux-aarch64",
+      "timestamp": 1797510326233,
+      "version": "1.22.4"
+    }
+  },
+  "repodata_version": 1
+}

@@ -1,0 +1,29 @@
+{
+  "info": {
+    "subdir": "osx-arm64"
+  },
+  "packages": {},
+  "packages.conda": {
+    "krb5-1.22.4-h96f56ce_0.conda": {
+      "arch": "arm64",
+      "build": "h96f56ce_0",
+      "build_number": 0,
+      "depends": [
+        "__osx >=11.0",
+        "libcxx >=22",
+        "libedit >=3.1.20260512,<3.2.0a0",
+        "openssl >=3.5.10,<4.0a0"
+      ],
+      "license": "MIT",
+      "md5": "b798b0175dc15d29265a9081def58c95",
+      "name": "krb5",
+      "platform": "osx",
+      "sha256": "0a28faa9e72b1c29c5aa9d14e253d5f9ead07f12d56abbca182b37e16ff00f11",
+      "size": 1166504,
+      "subdir": "osx-arm64",
+      "timestamp": 1797510392646,
+      "version": "1.22.4"
+    }
+  },
+  "repodata_version": 1
+}
