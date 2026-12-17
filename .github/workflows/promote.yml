@@ -1,7 +1,7 @@
 name: Promote verified Kerberos ARM archives
 on:
   push:
-    branches: [publish-krb5-1.22.4-arm]
+    branches: [release-krb5-1.22.4-arm]
 
 # Restrict the existing default token to bundle reads and the package commit.
 # No checkout, external credential, third-party action or package execution.
@@ -91,15 +91,17 @@ jobs:
           cd channel
           repo=https://github.com/Hirundo-io/krb5-feedstock.git
           ref=refs/heads/packages/krb5-1.22.4-arm-0
-          # Installation tokens may omit the user-specific permissions object.
-          # Require the exact public fork and reject any explicit denial.
+          # GitHub reports user collaboration flags, including pull, as false
+          # for the workflow installation. Ask the Git service itself to
+          # authorize a dry run before creating this single new reference.
           gh api repos/Hirundo-io/krb5-feedstock | jq -e '
-            {full_name,visibility,fork,permissions} |
-            debug |
             .full_name == "Hirundo-io/krb5-feedstock" and .visibility == "public" and
-            .fork and (.permissions == null or .permissions.push == true)'
+            .fork and .parent.full_name == "conda-forge/krb5-feedstock" and
+            .archived == false and .disabled == false'
           existing=$(git ls-remote --heads "$repo" "$ref")
           test -z "$existing"
+          git -c 'credential.helper=!gh auth git-credential' push --dry-run --porcelain "$repo" "HEAD:$ref" | tee ../plan.txt
+          grep -F '[new branch]' ../plan.txt
           git -c 'credential.helper=!gh auth git-credential' push "$repo" "HEAD:$ref"
           test "$(git ls-remote --heads "$repo" "$ref" | cut -f1)" = "$(git rev-parse HEAD)"
           git rev-parse HEAD
