@@ -1,0 +1,95 @@
+name: Promote verified Kerberos ARM archives
+on:
+  push:
+    branches: [promote-krb5-1.22.4-arm]
+
+# Use only the repository's existing default token. No grant, external
+# credentials, checkout, third-party action or package execution is required.
+jobs:
+  publish:
+    if: >-
+      github.repository == 'Hirundo-io/krb5-feedstock' &&
+      github.actor == 'benglewis' &&
+      github.event.created &&
+      !github.event.forced &&
+      github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - name: Retrieve the independently checked release bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo=repos/Hirundo-io/krb5-feedstock/actions
+          gh api "$repo/runs/50053483768" | jq -e '
+            .head_sha == "a388586b12d9532d4ff5fd9e7035e12e3fe2231d" and
+            .conclusion == "success" and .run_attempt == 1 and
+            .head_branch == "review-krb5-1.22.4-arm" and .event == "push"'
+          gh api "$repo/artifacts/17114669329" | jq -e '
+            .workflow_run.id == 50053483768 and .name == "reviewed-krb5-arm" and
+            .digest == "sha256:13ce9fb068cae09da8aeec5638034219ca160eb287b47b4550f88175fe66bd73"'
+          gh api "$repo/artifacts/17114669329/zip" > candidate.zip
+      - name: Stage only the two verified runtimes and public metadata
+        run: |
+          set -euo pipefail
+          echo '13ce9fb068cae09da8aeec5638034219ca160eb287b47b4550f88175fe66bd73  candidate.zip' | sha256sum -c -
+          python3 -I - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import hashlib, json
+
+          expected = {
+              "linux-aarch64": ("krb5-1.22.4-h21943a6_0.conda", "be8f653212a49923a4becbc6a4b95a377c54b1b230bec4b2318cd04403ba9c26"),
+              "osx-arm64": ("krb5-1.22.4-h96f56ce_0.conda", "0a28faa9e72b1c29c5aa9d14e253d5f9ead07f12d56abbca182b37e16ff00f11"),
+          }
+          paths = {"LICENSE.txt", "SHA256SUMS", "noarch/repodata.json"}
+          with ZipFile("candidate.zip") as z:
+              for target, (filename, digest) in expected.items():
+                  paths.update(f"{target}/{f}" for f in (filename, "repodata.json", "provenance.json"))
+                  data = z.read(f"{target}/{filename}")
+                  assert hashlib.sha256(data).hexdigest() == digest
+                  index = json.loads(z.read(f"{target}/repodata.json"))
+                  provenance = json.loads(z.read(f"{target}/provenance.json"))
+                  assert list(index["packages.conda"]) == [filename]
+                  package = index["packages.conda"][filename]
+                  assert package["subdir"] == target and package["version"] == "1.22.4"
+                  assert package["sha256"] == provenance["sha256"] == digest
+                  assert provenance["archive"] == filename and len(data) == package["size"]
+              assert sorted(z.namelist()) == sorted(paths) and z.testzip() is None
+              for name in paths:
+                  dest = Path("channel") / name
+                  dest.parent.mkdir(parents=True, exist_ok=True)
+                  dest.write_bytes(z.read(name))
+          PY
+          cd channel
+          sha256sum --check SHA256SUMS
+          cat > README.md <<'TEXT'
+          # MIT Kerberos 1.22.4 for Linux ARM64 and Apple Silicon
+
+          These downstream Conda archives were [built natively](https://github.com/Hirundo-io/krb5-feedstock/actions/runs/50051977305) and [independently verified](https://github.com/Hirundo-io/krb5-feedstock/actions/runs/50053483768). MIT signed the source. The downstream binaries are pinned by SHA-256 and have no independent signature. Both contain the MIT notices.
+
+          Each platform directory includes the build inputs, recipe and source hashes in provenance.json. The Linux build targets glibc 2.17. It produced configure warnings for thread-safe lookups. The relevant imported symbols matched the previous package. Thread safety has not been independently established. The Apple Silicon build uses the Xcode 16.4 SDK 15.5 with a macOS 11 minimum.
+
+          Install using the exact commit and package digest. Resolve dependencies from conda-forge.
+          TEXT
+          git init -q -b packages/krb5-1.22.4-arm-0
+          git add README.md LICENSE.txt SHA256SUMS noarch linux-aarch64 osx-arm64
+          git diff --cached --stat
+          git diff --cached --check
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Publish verified Kerberos 1.22.4 native ARM runtimes' -m 'Co-authored-by: Codex <codex@openai.com>'
+          git log -1 --format=%B
+      - name: Publish to a new non-default package branch only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd channel
+          repo=https://github.com/Hirundo-io/krb5-feedstock.git
+          ref=refs/heads/packages/krb5-1.22.4-arm-0
+          gh api repos/Hirundo-io/krb5-feedstock | jq -e '.visibility == "public" and .fork and .permissions.push == true'
+          existing=$(git ls-remote --heads "$repo" "$ref")
+          test -z "$existing"
+          git -c 'credential.helper=!gh auth git-credential' push "$repo" "HEAD:$ref"
+          test "$(git ls-remote --heads "$repo" "$ref" | cut -f1)" = "$(git rev-parse HEAD)"
+          git rev-parse HEAD
