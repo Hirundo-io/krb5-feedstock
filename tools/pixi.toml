@@ -1,0 +1,14 @@
+[workspace]
+name = "kerberos-archive-builder"
+channels = ["conda-forge"]
+platforms = ["linux-aarch64","osx-arm64"]
+[workspace.exclude-newer]
+cutoff = "7d"
+[dependencies]
+python = "3.13.*"
+conda-build = "==26.7.1"
+conda-index = "*"
+conda-package-handling = "*"
+
+[target.linux-aarch64.dependencies]
+patchelf = "*"

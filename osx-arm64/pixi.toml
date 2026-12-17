@@ -1,0 +1,22 @@
+[workspace]
+name = "krb5-build-inputs"
+channels = ["conda-forge"]
+platforms = ["osx-arm64"]
+
+[workspace.exclude-newer]
+cutoff = "7d"
+
+[dependencies]
+clang_osx-arm64 = "22.*"
+clangxx_osx-arm64 = "22.*"
+macosx_deployment_target_osx-arm64 = "11.0.*"
+autoconf = "*"
+bison = "*"
+make = "*"
+libtool = "*"
+pkgconf = "*"
+python = "3.11.*"
+pip = "*"
+gettext = "0.25.*"
+libedit = "3.1.*"
+openssl = "3.5.*"

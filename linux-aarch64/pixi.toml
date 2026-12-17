@@ -1,0 +1,23 @@
+[workspace]
+name = "krb5-build-inputs"
+channels = ["conda-forge"]
+platforms = ["linux-aarch64"]
+
+[workspace.exclude-newer]
+cutoff = "7d"
+
+[dependencies]
+gcc_linux-aarch64 = "15.*"
+gxx_linux-aarch64 = "15.*"
+sysroot_linux-aarch64 = "2.17.*"
+autoconf = "*"
+bison = "*"
+make = "*"
+libtool = "*"
+pkgconf = "*"
+python = "3.11.*"
+pip = "*"
+gettext = "0.25.*"
+libedit = "3.1.*"
+openssl = "3.5.*"
+keyutils = "*"

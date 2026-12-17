@@ -1,0 +1,38 @@
+name: Native Kerberos 1.22.4 validation
+on:
+  push:
+    branches: [validate-krb5-1.22.4-arm]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.repository == 'Hirundo-io/krb5-feedstock'
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [ubuntu-24.04-arm, macos-15]
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 20
+    steps:
+      - name: Check runner
+        env:
+          HOST_TYPE: ${{ runner.environment }}
+        run: |
+          test "$HOST_TYPE" = github-hosted
+          test "$RUNNER_ARCH" = ARM64
+          echo "$RUNNER_OS $RUNNER_ARCH $ImageOS $ImageVersion"
+          uname -sm
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Verify inputs, build offline and compare native libraries
+        run: bash ci/native.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: validated-krb5-${{ matrix.image }}
+          path: result/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
