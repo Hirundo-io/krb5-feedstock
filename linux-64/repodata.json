@@ -1,0 +1,29 @@
+{
+  "info": {
+    "subdir": "linux-64"
+  },
+  "packages": {},
+  "packages.conda": {
+    "krb5-1.22.4-hcdfc7bb_0.conda": {
+      "build": "hcdfc7bb_0",
+      "build_number": 0,
+      "depends": [
+        "__glibc >=2.17,<3.0.a0",
+        "keyutils >=1.6.3,<2.0a0",
+        "libedit >=3.1.20260512,<3.2.0a0",
+        "libgcc >=15",
+        "libstdcxx >=15",
+        "openssl >=3.5.10,<4.0a0"
+      ],
+      "license": "MIT",
+      "md5": "0e6d0657c108db9255d53991fe70654b",
+      "name": "krb5",
+      "sha256": "3036a70e68e20819917ffe2f7cd45d0f7c11b11e35062203e9e1c18b378b1a6c",
+      "size": 1396940,
+      "subdir": "linux-64",
+      "timestamp": 1797508432865,
+      "version": "1.22.4"
+    }
+  },
+  "repodata_version": 1
+}
