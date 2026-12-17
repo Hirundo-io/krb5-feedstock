@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 import re
+import struct
 import subprocess
 import sys
 import tarfile
@@ -82,9 +83,13 @@ for p in (old, pkg):
         assert (
             index["build"] in p.name and "openssl >=3.5.10,<4.0a0" in index["depends"]
         )
-        assert (
-            "__glibc >=2.17,<3.0.a0" if target == "linux-aarch64" else "__osx >=11.0"
-        ) in index["depends"]
+        assert index["depends"] == old_index["depends"], index["depends"]
+        if target == "osx-arm64":
+            assert "__osx >=11.0" in index["depends"]
+        else:
+            # The previous aarch64 archive has no virtual libc requirement.
+            # Check the actual imports of every ELF against the 2.17 sysroot.
+            assert index["arch"] == "aarch64"
         print(
             "Verified metadata",
             json.dumps(index, sort_keys=True),
@@ -119,6 +124,7 @@ for p in (old, pkg):
         records = {r["_path"]: r for r in paths}
         assert len(records) == len(paths)
         names = set()
+        native = 0
         for tar in (archive, info):
             for e in tar:
                 assert not e.name.startswith("/") and ".." not in Path(e.name).parts
@@ -135,12 +141,44 @@ for p in (old, pkg):
                     names.add(e.name)
                     if e.isfile():
                         assert sha(data) == records[e.name]["sha256"], e.name
+                        if data.startswith(b"\x7fELF"):
+                            assert (
+                                target == "linux-aarch64" and data[4:6] == b"\x02\x01"
+                            )
+                            assert struct.unpack_from("<H", data, 18)[0] == 183
+                            for v in re.findall(rb"GLIBC_([0-9.]+)\x00", data):
+                                assert tuple(map(int, v.split(b"."))) <= (2, 17), (
+                                    e.name,
+                                    v,
+                                )
+                            native += 1
+                        elif data.startswith(b"\xcf\xfa\xed\xfe"):
+                            assert (
+                                target == "osx-arm64"
+                                and struct.unpack_from("<I", data, 4)[0] == 0x100000C
+                            )
+                            offset = 32
+                            versions = []
+                            for _ in range(struct.unpack_from("<I", data, 16)[0]):
+                                cmd, size = struct.unpack_from("<II", data, offset)
+                                if cmd == 50:
+                                    versions.append(
+                                        struct.unpack_from("<III", data, offset + 8)
+                                    )
+                                offset += size
+                            assert versions == [(1, 0xB0000, 0xF0500)], (
+                                e.name,
+                                versions,
+                            )
+                            native += 1
                 assert not re.search(
                     rb"/workspace/|\.internal\b|localhost:\d+|127\.0\.0\.1:\d+|\.slack\.com|\.pkg\.dev|\bgh[pors]_|github_pat_|BEGIN [A-Z ]*PRIVATE KEY|GITHUB_TOKEN|AWS_ACCESS_KEY|\.anaconda\.org/t/",
                     data,
                     re.IGNORECASE,
                 ), e.name
         assert names == records.keys()
+        assert native >= 10
+        print("Checked native binaries", native)
 
 
 def inputs(folder):
